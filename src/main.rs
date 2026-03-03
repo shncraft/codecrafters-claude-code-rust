@@ -38,12 +38,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let response: Value = client
             .chat()
             .create_byot(json!({
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": args.prompt
-                    }
-                ],
+                "messages": messages,
                 "model": "anthropic/claude-haiku-4.5",
                 "tools": [
                     {
@@ -76,7 +71,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 _ => panic!("Invalid tool call"),
             };
             let tool_call_id = match &tools[0]["id"] {
-                Value::Object(id) => id,
+                Value::String(id) => id,
                 _ => panic!("Tool call id not provided or not string"),
             };
             let tool = match &tool_call["name"] {
