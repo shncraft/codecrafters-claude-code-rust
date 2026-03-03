@@ -1,7 +1,11 @@
 use async_openai::{Client, config::OpenAIConfig};
 use clap::Parser;
 use serde_json::{Value, json};
-use std::{env, fs, io::BufWriter, io::Write, process};
+use std::{
+    env, fs,
+    io::{BufWriter, Write},
+    process::{self, Command},
+};
 
 #[derive(Parser)]
 #[command(author, version, about)]
@@ -78,6 +82,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 }
                             }
                         }
+                    },
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": "Bash",
+                            "description": "Execute a shell command",
+                            "parameters": {
+                                "type": "Object",
+                                "required": ["command"],
+                                "properties": {
+                                    "command": {
+                                        "type": "string",
+                                        "description": "The command to execute",
+                                    }
+                                }
+                            }
+                        }
                     }
                 ]
             }))
@@ -144,6 +165,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     } else {
                         eprintln!("Missing arg `file_path`")
+                    }
+                }
+                "Bash" => {
+                    if let Some(command) = args["command"].as_str() {
+                        let out = Command::new("sh").args(["-c", command]).output()?;
+
+                        let stdout = String::from_utf8_lossy(&out.stdout);
+                        let stderr = String::from_utf8_lossy(&out.stderr);
+                        let content = format!("{}{}", stdout, stderr);
+
+                        messages.push(json!({
+                            "role": "tool",
+                            "tool_call_id": tool_call_id,
+                            "content": content,
+                        }));
+                    } else {
+                        eprintln!("Missing arg `command`")
                     }
                 }
                 _ => panic!("Tool not implemented"),
