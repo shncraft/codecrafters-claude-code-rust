@@ -46,7 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "name": "Read",
                         "description": "Read and return contents of file",
                         "parameters": {
-                            "type": "objects",
+                            "type": "object",
                             "properties": {
                                 "file_path": {
                                     "type": "string",
