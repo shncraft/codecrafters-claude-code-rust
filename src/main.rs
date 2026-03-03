@@ -1,7 +1,7 @@
 use async_openai::{Client, config::OpenAIConfig};
 use clap::Parser;
 use serde_json::{Value, json};
-use std::{env, fs, process};
+use std::{env, fs, io::BufWriter, io::Write, process};
 
 #[derive(Parser)]
 #[command(author, version, about)]
@@ -57,6 +57,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 "required": ["file_path"],
                             }
                         }
+                    },
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": "Write",
+                            "description": "Write content to a file",
+                            "parameters": {
+                                "type": "object",
+                                "required": ["file_path", "content"],
+                                "properties": {
+                                    "file_path": {
+                                        "type": "string",
+                                        "description": "The path to the file to write to",
+                                    },
+                                    "content": {
+                                        "type": "string",
+                                        "description": "The content to write to the file",
+                                    }
+                                }
+                            }
+                        }
                     }
                 ]
             }))
@@ -93,6 +114,36 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }));
                     } else {
                         panic!("file_path must be a string")
+                    }
+                }
+                "Write" => {
+                    if let Some(file_path) = args["file_path"].as_str() {
+                        if let Some(content) = args["content"].as_str() {
+                            match fs::File::create(file_path) {
+                                Ok(file) => {
+                                    let mut writer = BufWriter::new(file);
+
+                                    if let Err(err) = write!(writer, "{}", content) {
+                                        eprintln!("An error occurred writing the file: {}", err);
+                                    } else if let Err(err) = writer.flush() {
+                                        eprintln!("An error occurred flushing the file: {}", err);
+                                    } else {
+                                        messages.push(json!({
+                                            "role": "tool",
+                                            "tool_call_id": tool_call_id,
+                                            "content": "success"
+                                        }));
+                                    }
+                                }
+                                Err(err) => {
+                                    eprintln!("An error occurred when opening the file: {}", err)
+                                }
+                            }
+                        } else {
+                            eprintln!("Missing arg `content`")
+                        }
+                    } else {
+                        eprintln!("Missing arg `file_path`")
                     }
                 }
                 _ => panic!("Tool not implemented"),
